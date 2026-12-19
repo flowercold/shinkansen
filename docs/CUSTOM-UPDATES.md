@@ -79,6 +79,7 @@ git merge --abort
 
 ## 每次合并必须核对的定制
 
+- 保留合并前定制分支的 `shinkansen/icons/icon-16.png`、`icon-32.png`、`icon-48.png`。上游修改、重命名或删除这些图标时，仍沿用本地版本。核对 `manifest.json` 中 `icons` 和 `action.default_icon` 的三个尺寸均指向对应文件。提交前运行 `git diff --exit-code <合并前备份分支> -- shinkansen/icons/icon-{16,32,48}.png`，确认没有差异。
 - shinkansen/manifest.json 保留 contextMenus 权限、content-context-menu.js 脚本加载项，以及 externally_connectable.ids = ["*"]。
 - shinkansen/background.js 保留右键菜单注册及 TRANSLATE_SELECTION 派送，保留 TRANSLATE_TEXTS 外部监听。其调用的内部批次处理器必须仍存在，输入输出仍兼容。
 - shinkansen/content-context-menu.js 保留浮层及标题栏拖动、关闭、边界限制。

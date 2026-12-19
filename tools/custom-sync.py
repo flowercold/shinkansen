@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+CUSTOM_ICONS = [f'shinkansen/icons/icon-{size}.png' for size in (16, 32, 48)]
 
 
 def git(*args, allowed=(0,)):
@@ -33,6 +34,7 @@ def main():
     base = git('merge-base', head, upstream).strip()
     ours = set(git('diff', '--name-only', base, head).splitlines())
     theirs = set(git('diff', '--name-only', base, upstream).splitlines())
+    changed_icons = git('diff', '--no-renames', '--name-only', base, upstream, '--', *CUSTOM_ICONS).strip()
     dirty = git('status', '--short')
     preview = git('merge-tree', '--write-tree', head, upstream, allowed=(0, 1))
     report = '\n'.join([
@@ -41,6 +43,8 @@ def main():
         '\n## 上游待合并提交', git('log', '--oneline', f'{head}..{upstream}'),
         '\n## 上游变更概览', git('diff', '--stat', base, upstream),
         '\n## 双方都修改的文件（不等于文本冲突）', '\n'.join(sorted(ours & theirs)) or '无',
+        '\n## 定制图标（保留合并前的 16、32、48 像素版本及 manifest 引用）',
+        f'上游改动了以下定制图标，合并时保留本地版本：\n{changed_icons}' if changed_icons else '上游未改动这三个文件。',
         '\n## 当前未提交工作（合并预览不包含这些修改）', dirty or '无',
         '\n## Git merge-tree 合并预览', preview,
     ])
