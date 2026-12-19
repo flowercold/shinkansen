@@ -99,6 +99,46 @@
   <h1>Store Release Notes</h1>
   <p class="subtitle">Update summary for users on Chrome Web Store, Firefox Add-ons, the Mac App Store, and the App Store (iOS / iPadOS). Lists only changes that directly affect end users; bug fixes and refactors are omitted unless user-visible. The full version history (every patch and technical detail) lives in the GitHub <a href="https://github.com/jimmysu0309/shinkansen/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>.</p>
 
+  <h2>v2.8.0 <span class="release-date">Released 2026-12-14</span></h2>
+  <p class="release-meta">Compared with the previous store version v2.7.7</p>
+
+  <p class="lead">Find &amp; replace in the translation editor; custom models can connect directly to Anthropic; Traditional Chinese translations now render well-known names and terms in Chinese; Simplified → Traditional conversion closer to Taiwan usage; auto captions no longer translate sound descriptions such as [Music].</p>
+
+  <ul>
+    <li><strong>Find &amp; replace while editing translations</strong>: on-page translation editing (the floating toolbar adds "Find &amp; replace"), the document translation editor, and EPUB / document preview can all replace matches one at a time or all at once, with undo. Swapping an English word for a Chinese one removes the spaces around it, and the other way round adds them; search is case-insensitive. "Undo" in on-page editing now steps back one change at a time, covering typing, pasting and replacements.</li>
+
+    <li><strong>Custom models connect directly to Anthropic</strong>: set the Base URL to <code>https://api.anthropic.com/v1</code> and use a Claude model name as the model ID (e.g. <code>claude-haiku-5-5</code>). Thinking level "Off" still turns thinking off, while Low / Medium / High now use the model's default thinking instead of failing.</li>
+
+    <li><strong>Proper nouns in Traditional Chinese translations</strong>: the default prompt still keeps Western personal names, companies and brands, original titles and abbreviations, but now translates place names, romanized Chinese, Japanese and Korean names (Jiang Zemin → 江澤民), and awards, international organizations, historical events, historical figures and politicians with well-established names in Taiwan (Nobel Prize → 諾貝爾獎). If you never edited the prompt it switches to the new version automatically; edited prompts are left alone. Each prompt field in Settings now shows a "Default" or "Customized" label.</li>
+
+    <li><strong>Simplified → Traditional conversion closer to Taiwan usage</strong>: 台 is no longer converted to 臺; half-width parentheses inside Chinese sentences become full-width and curly quotes become 「」; about 1K word-boundary mis-conversions are fixed (更复杂 → 更複雜, 百年历史 → 百年歷史, 这只是 → 這只是); 了解 and 克制 keep their common Taiwan forms. Pages marked as Traditional Chinese whose text is actually Simplified are now converted too.</li>
+
+    <li><strong>Video subtitles</strong>: auto-generated captions on YouTube and Google Drive no longer translate sound descriptions such as [Music], [Applause] or ♪ as dialogue; lines with nothing else are skipped and cost nothing. Uploaded captions are unaffected.</li>
+
+    <li><strong>Web translation fixes</strong>: text meant only for screen readers no longer shows up after translation, and checkboxes, footnote back-links and heading anchors stay as they were; drop-cap paragraphs no longer leave the original first letter behind; comments that some sites wrap in <code>&lt;pre&gt;</code> are no longer mistaken for code and skipped.</li>
+
+    <li><strong>Shortcuts in Safari Split View</strong> (Mac App Store version): with two windows side by side in full screen, <code>⌥S</code> / <code>⌥A</code> / <code>⌥D</code> / <code>⌥I</code> now act on the side that has keyboard focus.</li>
+
+    <li><strong>Dark mode fix</strong> (App Store version): in system dark mode, checkboxes, radio buttons and sliders in the toolbar icon menu, Settings and the document translation page are no longer drawn as black boxes.</li>
+  </ul>
+
+  <h2>v2.7.7 <span class="release-date">Released 2026-11-23</span></h2>
+  <p class="release-meta">Compared with the previous store version v2.7.1</p>
+
+  <p class="lead">Re-translation and late-loading content are no longer billed twice, and slow models are no longer cut off and billed for nothing; fixes for bilingual mode replacing the original text and translations disappearing after a few seconds; document translation on iPad and iPhone (in landscape).</p>
+
+  <ul>
+    <li><strong>Cheaper re-translation</strong>: with the glossary on, translating again after restoring no longer re-bills the whole page; sections a page loads later are no longer sent for translation twice at the same time; author-name lists, which come back almost entirely as English names, are now served from the cache after the first translation instead of being billed on every re-translation.</li>
+
+    <li><strong>No more paying for nothing on slow models</strong>: the per-batch wait limit for web translation goes from 15 to 45 seconds, with only one retry after a timeout. Slower models used to be cut off on long paragraphs, and the interrupted requests were still billed while the translation never reached the cache.</li>
+
+    <li><strong>Bilingual mode fixes</strong>: paragraphs with emoji images, bold text or line breaks (such as YouTube comments) no longer have their original text replaced by the translation — the translation now appears below the original. When the same block also contains text translated in place (such as the author and time in a comment header), bilingual translations no longer disappear after a few seconds. When only part of a block is this kind of text (such as the first paragraph of a multi-paragraph comment), the translation still replaces the original.</li>
+
+    <li><strong>Find &amp; Replace button in the translation editor</strong>: the document translation editor toolbar has a new button; the find-and-replace bar starts collapsed, and <code>⌘F</code> / <code>Ctrl+F</code> still opens it.</li>
+
+    <li><strong>Document translation on iPad and iPhone</strong> (App Store version): the toolbar icon menu adds "Translate document" with the same features as the desktop version; iPhone requires landscape. Downloads of translated files, glossaries and other files open the system share sheet — choose "Save to Files". On iPad in portrait, the reader automatically fits the screen width.</li>
+  </ul>
+
   <h2>v2.7.1 <span class="release-date">Released 2026-11-20</span></h2>
   <p class="release-meta">Compared with the previous store version v2.7.0</p>
 

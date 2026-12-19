@@ -331,6 +331,19 @@
   }
   SK._langHintDecision = langHintDecision;
 
+  // 文字本身是否有「相反中文變體」的實證（見 isCandidateText）。detectTextLang 判 zh-Hans
+  // 的每條分支都要求簡體獨有字（單邊乾淨或佔 CJK ≥ 20%），是實證；判 zh-Hant 則可能是
+  // 「沒有任何變體特徵字」的預設 fallback，不算實證——zh-CN target 另要求繁體獨有字 > 0
+  function hasOppositeZhVariantEvidence(text, target) {
+    if (target === 'zh-TW') return SK.detectTextLang(text) === 'zh-Hans';
+    if (target === 'zh-CN') {
+      if (SK.detectTextLang(text) !== 'zh-Hant') return false;
+      for (const ch of text) if (TRADITIONAL_ONLY_CHARS.has(ch)) return true;
+    }
+    return false;
+  }
+  SK._hasOppositeZhVariantEvidence = hasOppositeZhVariantEvidence;
+
   function isCandidateText(el) {
     // v1.6.9: textContent 取代 innerText——innerText 觸發 layout 重算（每呼叫一次
     // 都 force layout reflow，在 leaf div/span 全頁掃描路徑會被呼叫上千次）。
@@ -350,7 +363,12 @@
     //   明確 lang attribute 信號比 SIMP 統計強得多,優先使用。沒 lang 的站維持純文字 detect。
     const langHint = getElementLangHint(el);
     const decision = langHintDecision(langHint, target);
-    if (decision === 'skip') return false;
+    // lang 宣告「已是 target 中文變體」但文字有相反變體實證（變體特徵字）→ 以文字為準。
+    // 站點對未知語言常 fallback 標成自己介面語系（例：繁中介面閱讀器把簡中文章包在
+    // lang="zh-TW" 容器裡），lang 這時是錯誤訊號；變體特徵字比 lang 宣告強。只放寬
+    // 這一種，其他 skip（en / ja / ko、或文字無變體特徵）維持信任 lang
+    if (decision === 'skip' && !hasOppositeZhVariantEvidence(text, target)) return false;
+    if (decision === 'skip') return true;
     if (decision === 'translate') return true;
     // unknown(沒 lang 或 lang 不對應)→ fallback 到純文字 detect
     if (SK.isAlreadyInTarget(text, target)) return false;
@@ -506,10 +524,15 @@
     // 位置，memo 只快取 yes 元素（含）以下的節點——yes 以上的祖先對「不在 yes 內
     // 的其他後代」結論不同，不能拿這條路徑的結果去快取
     let yesIdx = -1;
+    // 走過「code 容器但 el 字型已覆寫回比例字型」的祖先後(見下方 isCodeContainer 分支),
+    // 該祖先(含)以上的結論同樣只對本路徑成立:它的其他 monospace 後代仍是 code。
+    // 處理方式比照 yesIdx——之後不讀 memo、該祖先(含)以上不寫 memo
+    let proseInCodeIdx = -1;
+    let elMonospace = null;   // el 自身渲染字型是否等寬(lazy,只在碰到 code 容器祖先時才算)
     while (cur && cur !== document.body && cur !== stopAt) {
       // 走過 translate="yes" 之後不讀 memo:祖先的快取值可能來自「沒有 yes 的其他後代」
       // 走到 translate="no" 容器的結論,對本路徑不成立
-      if (memo && yesIdx < 0 && memo.has(cur)) {
+      if (memo && yesIdx < 0 && proseInCodeIdx < 0 && memo.has(cur)) {
         result = memo.get(cur);
         break;
       }
@@ -560,7 +583,21 @@
       // 結構性 code 容器排除（monospace + white-space:pre 系)。詳見 isCodeContainer
       // 註解。放在 SEMANTIC / SHINKANSEN 之後是因為較貴（getComputedStyle)，先讓
       // 便宜的 tag-based 比對短路。
-      if (isCodeContainer(cur)) { result = true; break; }
+      // 例外:祖先是 code 容器,但 el 自身的渲染字型已被覆寫回比例字型 → 那段文字是
+      // 散文不是程式碼,不排除。典型結構是留言內文用 <pre> 當外層(只為了保留換行):
+      //   <pre> > DIV(繼承 UA monospace + pre-wrap)> DIV(字型覆寫)> DIV 文字
+      // <pre> 自身有專屬規則不走這裡,但夾在中間、仍繼承 monospace 的 wrapper DIV 會命中
+      // isCodeContainer,把底下整段留言排除掉。真正的程式碼不會把字型改回比例字型,
+      // 所以用「el 自身是否仍為等寬」區分(font-family 會繼承,el 的 computed 值已反映
+      // 沿途所有覆寫)。cur === el 時 el 自己就是 code 容器,照舊排除。
+      if (isCodeContainer(cur)) {
+        if (cur !== el && elMonospace === null) {
+          const _elCs = SK.getCS(el);
+          elMonospace = !_elCs || _MONOSPACE_FONT_RE.test(_elCs.fontFamily || '');
+        }
+        if (cur === el || elMonospace) { result = true; break; }
+        if (proseInCodeIdx < 0) proseInCodeIdx = visited.length - 1;
+      }
       const role = cur.getAttribute && cur.getAttribute('role');
       if (role && SK.EXCLUDE_ROLES.has(role)) { result = true; break; }
       // banner 只在「HEADER tag + role 雙訊號」時排除(正規 masthead);單獨
@@ -572,7 +609,8 @@
     }
 
     if (memo) {
-      const cacheUpTo = yesIdx >= 0 ? yesIdx + 1 : visited.length;
+      let cacheUpTo = yesIdx >= 0 ? yesIdx + 1 : visited.length;
+      if (proseInCodeIdx >= 0 && proseInCodeIdx < cacheUpTo) cacheUpTo = proseInCodeIdx;
       for (let i = 0; i < cacheUpTo; i++) memo.set(visited[i], result);
     }
     return result;
@@ -2224,6 +2262,13 @@
     const win = document.defaultView;
     if (!win) return units;
 
+    // 整顆容器 fragment 升格為 element unit:fragment 在 dual 沒有插 wrapper 的位置,
+    // injectDual 會 fallback 走 single 原地取代 → 雙語模式下原文被譯文蓋掉(YouTube
+    // 留言帶 emoji 圖 / 粗體 / <br> 的 yt-attributed-string host span 實測)。fragment
+    // 範圍若已涵蓋容器全部有內容的子節點(範圍外只剩空白文字 / 註解),整顆容器就是
+    // 這個段落,改當 element unit 走正常 dual wrapper。部分範圍的 fragment 維持原行為。
+    units = promoteWholeContainerFragments(units);
+
     // block ancestor → [index in units]
     const groups = new Map();
     const unitBlockAnc = new Array(units.length);
@@ -2273,6 +2318,47 @@
     });
     return result;
   };
+
+  function promoteWholeContainerFragments(units) {
+    const fragCount = new Map();
+    const elementEls = new Set();
+    for (const u of units) {
+      if (u.kind === 'fragment' && u.el) fragCount.set(u.el, (fragCount.get(u.el) || 0) + 1);
+      else if (u.el) elementEls.add(u.el);
+    }
+    if (fragCount.size === 0) return units;
+    const coversWhole = (u) => {
+      const { el, startNode, endNode } = u;
+      if (!el || !startNode || !endNode || startNode.parentNode !== el) return false;
+      let inRange = false;
+      let reachedEnd = false;
+      for (let n = el.firstChild; n; n = n.nextSibling) {
+        if (n === startNode) inRange = true;
+        if (!inRange || reachedEnd) {
+          if (n.nodeType === 3 && (n.nodeValue || '').trim() === '') continue;
+          if (n.nodeType === 8) continue;
+          return false;
+        }
+        if (n === endNode) reachedEnd = true;
+      }
+      return reachedEnd;
+    };
+    let promoted = 0;
+    const result = [];
+    for (const u of units) {
+      if (u.kind === 'fragment' && fragCount.get(u.el) === 1 && !elementEls.has(u.el) && coversWhole(u)) {
+        const { startNode: _s, endNode: _e, ...rest } = u;
+        result.push({ ...rest, kind: 'element', el: u.el });
+        promoted++;
+        continue;
+      }
+      result.push(u);
+    }
+    if (promoted > 0) {
+      SK.sendLog?.('info', 'detect', 'dual: whole-container fragments promoted to element units', { promoted });
+    }
+    return result;
+  }
 
   // v1.9.13: 找出 root subtree 內所有 open shadow root,遞迴進去再找(shadow 內可能還有
   // shadow)。closed shadow root 受 web spec 安全限制,從 JS 完全不可達,只能跳過。
